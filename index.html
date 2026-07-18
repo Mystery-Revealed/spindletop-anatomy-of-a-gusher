@@ -1,0 +1,563 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Spindletop: Anatomy of a Gusher</title>
+<style>
+  /* ===== Spindletop: Anatomy of a Gusher — self-contained, no external resources =====
+     Pattern B standalone widget. Forked from the Anatomy of a Mission hotspot
+     engine, extended with two new pieces: (1) a before/after toggle that swaps
+     the surface photo and filters which hotspots are visible, and (2) an
+     always-visible underground salt-dome cutaway drawn in SVG (ink-on-parchment,
+     matches the house map style) stacked below the surface photo in one scene.
+     No storage; all state in memory. */
+  :root{
+    --parchment:#f4e9d2;
+    --parchment-deep:#e9d8b4;
+    --ink:#3a2a18;
+    --ink-soft:#6a533a;
+    --derrick:#5a4632;
+    --derrick-deep:#3c2f20;
+    --rust:#b5502e;
+    --rust-deep:#8f3c20;
+    --brass:#c9962b;
+    --brass-deep:#8a6416;
+    --oil:#2a2320;
+    --before-tone:#4a6b52;
+    --before-soft:#e6efe6;
+    --before-deep:#2f4a37;
+    --after-tone:#b5502e;
+    --after-soft:#fbe7d9;
+    --after-deep:#8f3c20;
+    --card:#fffaf0;
+    --line:#cbb68d;
+    --shadow:0 6px 22px rgba(58,42,24,.18);
+    --focus:#1c62d6;
+  }
+  *{box-sizing:border-box;}
+  html,body{margin:0;padding:0;}
+  body{
+    font-family:"Segoe UI",system-ui,-apple-system,Roboto,Helvetica,Arial,sans-serif;
+    color:var(--ink);
+    background:
+      radial-gradient(1200px 600px at 50% -10%, #fbf3df 0%, var(--parchment) 55%, var(--parchment-deep) 100%);
+    line-height:1.5;
+    font-size:17px;
+    -webkit-text-size-adjust:100%;
+  }
+  .wrap{max-width:1000px;margin:0 auto;padding:18px 16px 8px;}
+
+  /* ---- Header ---- */
+  header.app-head{text-align:center;margin-bottom:12px;}
+  header.app-head h1{
+    font-family:Georgia,"Times New Roman",serif;
+    font-size:clamp(24px,5vw,38px);
+    margin:0 0 4px;
+    color:var(--derrick-deep);
+    letter-spacing:.3px;
+  }
+  header.app-head p.lede{
+    margin:0 auto;max-width:660px;
+    font-size:clamp(15px,2.4vw,18px);
+    color:var(--ink-soft);
+  }
+
+  /* ---- Toggle (before/after) ---- */
+  .toggle-row{
+    display:flex;justify-content:center;margin:14px 0 8px;
+  }
+  .toggle-group{
+    display:inline-flex;background:var(--card);border:2px solid var(--line);
+    border-radius:999px;padding:5px;box-shadow:var(--shadow);gap:4px;
+  }
+  .toggle-btn{
+    appearance:none;border:none;cursor:pointer;
+    padding:10px 18px;border-radius:999px;
+    font-size:14px;font-weight:800;letter-spacing:.2px;
+    background:transparent;color:var(--ink-soft);
+    display:flex;align-items:center;gap:8px;
+    transition:background .2s ease,color .2s ease;
+  }
+  .toggle-btn .toggle-ico{font-size:16px;}
+  .toggle-btn[aria-pressed="true"].before{background:var(--before-tone);color:#fff;}
+  .toggle-btn[aria-pressed="true"].after{background:var(--after-tone);color:#fff;}
+  .toggle-btn:focus-visible{outline:3px solid var(--focus);outline-offset:2px;}
+  .toggle-caption{
+    text-align:center;font-size:13px;color:var(--ink-soft);margin:0 0 10px;font-style:italic;
+  }
+
+  /* ---- Progress ---- */
+  .counter{
+    margin:0 0 12px;
+    background:var(--card);
+    border:2px solid var(--line);
+    border-radius:14px;
+    padding:10px 14px;
+    box-shadow:var(--shadow);
+  }
+  .counter-row{display:flex;align-items:center;gap:12px;}
+  .counter .job-track{flex:1;height:10px;border-radius:999px;background:#00000018;overflow:hidden;}
+  .counter .job-fill{height:100%;width:0;border-radius:999px;background:var(--rust);transition:width .5s ease;}
+  .counter .job-count{font-weight:800;font-size:14px;color:var(--derrick-deep);white-space:nowrap;}
+  .counter-progress{text-align:center;font-size:13px;color:var(--ink-soft);margin:8px 0 0;}
+  .counter-progress.done{color:var(--rust-deep);font-weight:700;}
+
+  /* ---- Stage (photo + underground cutaway, stacked) ---- */
+  .stage-shell{
+    position:relative;
+    border-radius:16px;
+    overflow:hidden;
+    border:3px solid var(--derrick-deep);
+    box-shadow:var(--shadow);
+    background:#2a2320;
+  }
+  .stage-surface{
+    position:relative;width:100%;display:block;
+    aspect-ratio:16/9;
+  }
+  .stage-art{
+    width:100%;height:100%;display:block;
+    background:
+      radial-gradient(circle at 30% 20%, rgba(201,150,43,.30), transparent 55%),
+      radial-gradient(circle at 75% 70%, rgba(74,107,82,.30), transparent 55%),
+      linear-gradient(165deg, #cdd9b8, #9fae86);
+    transition:background .3s ease;
+  }
+  .stage-art img{width:100%;height:100%;object-fit:cover;display:block;}
+  body.after-view .stage-art{
+    background:
+      radial-gradient(circle at 35% 30%, rgba(181,80,46,.40), transparent 55%),
+      radial-gradient(circle at 70% 65%, rgba(58,42,24,.35), transparent 55%),
+      linear-gradient(165deg, #d9b892, #8a6a4a);
+  }
+  .stage-caption{
+    position:absolute;left:0;right:0;bottom:0;
+    padding:10px 14px;
+    background:linear-gradient(to top, rgba(20,15,8,.82), rgba(20,15,8,0));
+    color:#fff;
+    font-size:14px;
+    display:flex;align-items:center;gap:8px;
+    pointer-events:none;
+    min-height:34px;
+  }
+  .stage-caption strong{font-family:Georgia,serif;font-size:16px;}
+
+  /* Ground line divider */
+  .ground-line{
+    position:relative;height:14px;
+    background:linear-gradient(to bottom, var(--derrick-deep), #4a3c28);
+    border-top:2px solid var(--brass);
+    border-bottom:2px solid var(--brass);
+  }
+  .ground-line-label{
+    position:absolute;top:50%;left:12px;transform:translateY(-50%);
+    font-size:10px;font-weight:800;letter-spacing:.8px;text-transform:uppercase;
+    color:var(--brass);text-shadow:0 1px 2px rgba(0,0,0,.6);
+  }
+
+  /* Underground cutaway (SVG) */
+  .stage-underground{
+    position:relative;width:100%;display:block;
+    background:#e9d8b4;
+  }
+  .stage-underground svg{display:block;width:100%;height:auto;}
+
+  /* Hotspot dots (shared style, used in both surface + underground bands) */
+  .hotspot{
+    position:absolute;
+    transform:translate(-50%,-50%);
+    width:38px;height:38px;
+    border-radius:50%;
+    border:3px solid #fff;
+    background:var(--rust);
+    color:#fff;
+    font-size:17px;font-weight:700;
+    display:flex;align-items:center;justify-content:center;
+    cursor:pointer;
+    box-shadow:0 3px 10px rgba(0,0,0,.4);
+    padding:0;
+    z-index:3;
+    animation:pulse 2.2s ease-in-out infinite;
+  }
+  .hotspot:hover{background:var(--rust-deep);}
+  .hotspot:focus-visible{outline:3px solid var(--focus);outline-offset:3px;}
+  .hotspot.visited{background:var(--derrick);}
+  .hotspot.visited::after{
+    content:"\2713";
+    position:absolute;top:-6px;right:-6px;
+    width:18px;height:18px;border-radius:50%;
+    background:#2e7d32;color:#fff;font-size:12px;font-weight:800;
+    display:flex;align-items:center;justify-content:center;
+    border:2px solid #fff;
+  }
+  .hotspot[aria-pressed="true"]{
+    background:var(--derrick-deep);
+    width:44px;height:44px;
+    animation:none;
+    box-shadow:0 0 0 4px rgba(255,255,255,.6), 0 3px 12px rgba(0,0,0,.5);
+  }
+  .hotspot.hidden-view{display:none;}
+  @keyframes pulse{
+    0%,100%{box-shadow:0 0 0 0 rgba(181,80,46,.55), 0 3px 10px rgba(0,0,0,.4);}
+    50%{box-shadow:0 0 0 10px rgba(181,80,46,0), 0 3px 10px rgba(0,0,0,.4);}
+  }
+  @media (prefers-reduced-motion:reduce){
+    .hotspot{animation:none;}
+    .stage-art{transition:none;}
+  }
+
+  /* ---- Info panel ---- */
+  .panel{
+    margin-top:16px;
+    background:var(--card);
+    border:2px solid var(--line);
+    border-radius:16px;
+    padding:18px 20px;
+    box-shadow:var(--shadow);
+    min-height:150px;
+  }
+  .panel .kicker{
+    display:inline-flex;align-items:center;gap:8px;
+    font-size:13px;font-weight:700;letter-spacing:.5px;text-transform:uppercase;
+    color:var(--ink-soft);
+    margin-bottom:6px;
+  }
+  .panel .badge-num{
+    display:inline-flex;align-items:center;justify-content:center;
+    width:24px;height:24px;border-radius:50%;
+    background:var(--rust);color:#fff;font-size:14px;font-weight:700;
+  }
+  .panel h2{
+    font-family:Georgia,serif;
+    font-size:clamp(20px,3.4vw,26px);
+    margin:0 0 8px;color:var(--derrick-deep);
+  }
+  .panel p.body{margin:0;font-size:clamp(16px,2.4vw,18px);color:var(--ink);}
+  .panel .hint{color:var(--ink-soft);font-style:italic;}
+
+  .view-tags{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0 0;}
+  .tag{
+    display:inline-flex;align-items:center;gap:7px;
+    font-size:13px;font-weight:800;padding:6px 12px;border-radius:999px;border:2px solid;
+  }
+  .tag.before{background:var(--before-soft);border-color:var(--before-tone);color:var(--before-deep);}
+  .tag.after{background:var(--after-soft);border-color:var(--after-tone);color:var(--after-deep);}
+  .tag.underground{background:#e9d8b4;border-color:var(--derrick);color:var(--derrick-deep);}
+
+  /* ---- Footer ---- */
+  footer.app-foot{
+    text-align:center;margin:20px 0 8px;
+    font-size:13px;color:var(--ink-soft);
+  }
+
+  /* ---- Responsive ---- */
+  @media (max-width:620px){
+    .hotspot{width:32px;height:32px;font-size:15px;}
+    .hotspot[aria-pressed="true"]{width:38px;height:38px;}
+    body{font-size:16px;}
+    .toggle-btn{padding:9px 14px;font-size:13px;}
+  }
+  @media (max-width:400px){
+    .wrap{padding:12px 10px 6px;}
+  }
+
+  .sr-only{
+    position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;
+    clip:rect(0,0,0,0);white-space:nowrap;border:0;
+  }
+  [hidden]{display:none !important;}
+</style>
+</head>
+<body>
+  <div class="wrap">
+    <header class="app-head">
+      <h1>Spindletop: Anatomy of a Gusher</h1>
+      <p class="lede" id="lede">Loading&hellip;</p>
+    </header>
+
+    <div class="toggle-row">
+      <div class="toggle-group" role="group" aria-label="Choose the time you want to see">
+        <button type="button" class="toggle-btn before" id="btn-before" aria-pressed="true">
+          <span class="toggle-ico" aria-hidden="true">&#127807;</span><span id="toggle-before-label">Before</span>
+        </button>
+        <button type="button" class="toggle-btn after" id="btn-after" aria-pressed="false">
+          <span class="toggle-ico" aria-hidden="true">&#128293;</span><span id="toggle-after-label">After</span>
+        </button>
+      </div>
+    </div>
+    <p class="toggle-caption" id="toggle-caption" aria-live="polite">A quiet hill, January 10, 1901.</p>
+
+    <section class="counter" aria-label="Your progress">
+      <div class="counter-row">
+        <div class="job-track"><div class="job-fill" id="progress-fill"></div></div>
+        <div class="job-count"><span id="progress-count">0</span>/<span id="progress-total">8</span> found</div>
+      </div>
+      <p class="counter-progress" id="counter-progress" aria-live="polite">Tap a glowing spot to explore.</p>
+    </section>
+
+    <div class="stage-shell">
+      <div class="stage-surface" id="stage-surface">
+        <div class="stage-art" id="stage-art">
+          <img id="stage-img-before" src="assets/images/spindletop-before.jpg" alt="" onerror="this.style.display='none'" />
+          <img id="stage-img-after" src="assets/images/spindletop-after.jpg" alt="" hidden onerror="this.style.display='none'" />
+        </div>
+        <!-- surface hotspots injected here -->
+        <div class="stage-caption" id="stage-caption"><span>Tap a number to explore.</span></div>
+      </div>
+      <div class="ground-line"><span class="ground-line-label">Ground level</span></div>
+      <div class="stage-underground" id="stage-underground">
+        <svg viewBox="0 0 1000 260" preserveAspectRatio="xMidYMid slice" role="img" aria-label="Cutaway diagram of a salt dome underground, with layers of rock bent upward around a buried salt plug, and pockets of oil trapped along its sides.">
+          <defs>
+            <filter id="inkwobble" x="-5%" y="-5%" width="110%" height="110%">
+              <feTurbulence type="fractalNoise" baseFrequency="0.012 0.03" numOctaves="2" seed="7" result="noise"/>
+              <feDisplacementMap in="SourceGraphic" in2="noise" scale="6"/>
+            </filter>
+          </defs>
+          <rect x="0" y="0" width="1000" height="260" fill="#e9d8b4"/>
+          <g filter="url(#inkwobble)" fill="none" stroke="#6a533a" stroke-width="3" stroke-linecap="round">
+            <path d="M0,40 C120,36 180,44 260,42 C420,38 520,70 600,110 C660,138 700,150 760,150 C860,150 940,120 1000,105" />
+            <path d="M0,80 C130,76 200,84 270,84 C430,82 520,118 590,158 C650,190 700,205 760,205 C860,205 940,178 1000,158" />
+            <path d="M0,120 C140,118 210,124 275,126 C430,130 505,160 570,198 C625,228 680,240 750,240 C850,242 935,222 1000,206" />
+          </g>
+          <path d="M430,260 C420,190 425,140 460,95 C495,55 545,38 600,42 C655,46 695,80 705,130 C715,182 700,225 680,260 Z"
+                fill="#d8cdb8" stroke="#8a7a5c" stroke-width="3" filter="url(#inkwobble)"/>
+          <g fill="#8a7a5c" opacity=".55">
+            <circle cx="520" cy="120" r="2.5"/><circle cx="560" cy="150" r="2.5"/><circle cx="500" cy="170" r="2.5"/>
+            <circle cx="590" cy="190" r="2.5"/><circle cx="545" cy="90" r="2.5"/><circle cx="610" cy="130" r="2.5"/>
+            <circle cx="470" cy="140" r="2.5"/><circle cx="630" cy="170" r="2.5"/>
+          </g>
+          <path d="M420,132 C405,150 400,175 415,196 C428,214 452,220 468,208 C482,197 482,175 468,160 C455,146 434,140 420,132 Z"
+                fill="#3c2f20" opacity=".85" filter="url(#inkwobble)"/>
+          <path d="M700,150 C718,164 726,188 714,208 C703,226 678,232 662,220 C648,209 648,188 662,172 C676,156 686,152 700,150 Z"
+                fill="#3c2f20" opacity=".85" filter="url(#inkwobble)"/>
+          <g id="wellbore">
+            <line x1="565" y1="0" x2="565" y2="150" stroke="#3a2a18" stroke-width="5"/>
+            <line x1="565" y1="150" x2="440" y2="185" stroke="#3a2a18" stroke-width="5"/>
+            <g id="flow-arrows" opacity="0">
+              <circle cx="565" cy="30" r="4" fill="#b5502e"/>
+              <circle cx="565" cy="60" r="4" fill="#b5502e"/>
+              <circle cx="565" cy="90" r="4" fill="#b5502e"/>
+            </g>
+          </g>
+        </svg>
+      </div>
+    </div>
+
+    <section class="panel" id="panel" aria-live="polite">
+      <!-- panel content injected -->
+    </section>
+
+    <footer class="app-foot">
+      Made for 7th Grade Texas History &middot; TEKS 7.7A, 7.1B, 7.19C
+    </footer>
+  </div>
+
+<script>
+/* ============================================================
+   DATA — schema: {hotspots:[{x, y, name, text, view:'before'|'after'|'both', band:'surface'|'underground'}]}
+   x,y are percentages (0-100) of the containing band (surface photo box,
+   or the underground SVG box). band picks which container the dot lives in.
+   view: 'before' = only shown in the quiet-hill state, 'after' = only shown
+   one year later, 'both' = shown (and clickable) in either state.
+   NOTE: x/y on surface hotspots are placeholders to be aligned to the final
+   Higgsfield art in the polish pass.
+   ============================================================ */
+const APP = {
+  heroAltBefore: "A quiet grassy hill near Beaumont, Texas, on the morning of January 10, 1901. A single wooden derrick stands over a drilling rig, with mud pumping equipment at its base and a small crew at work. The sky is calm and the hill is still.",
+  heroAltAfter: "The same hill one year later. A gusher blasts oil high into the sky from the derrick, while dozens of new derricks crowd the boomtown that has grown up around it, with new buildings and busy streets in the background.",
+  lede: "It is the morning of January 10, 1901, on a grassy hill near Beaumont, Texas. A drilling crew is about to change Texas forever — they just don't know it yet. Click the glowing spots to explore the scene, and use the toggle to jump ahead one year and see what this quiet hill becomes.",
+  toggleBeforeLabel: "Quiet Hill",
+  toggleAfterLabel: "One Year Later",
+  toggleCaptionBefore: "The quiet hill — January 10, 1901.",
+  toggleCaptionAfter: "One year later — boomtown.",
+  introPanel: {
+    kicker: "Start here",
+    h2: "A hill about to change Texas",
+    body: "This grassy hill near Beaumont is about to change Texas forever. Click any glowing spot to zoom in on its story — the tower, the drill, the people, even the salt hiding deep below. Start anywhere you like. The hill will wait… but not for long."
+  },
+  completionLine: "You explored the whole hill — the boom, the bust, and the ideas that started the Age of Oil!",
+  hotspots: [
+    { x: 30, y: 62, name: "The Derrick", view: "both", band: "surface",
+      text: "See that tall wooden tower? It is called a derrick (say it: DAIR-ick), and it holds the drilling gear high above the well. Workers built it board by board, right here on the hill. Without the derrick, there would be nothing to raise and lower the long drill pipe. It looks simple, but everything below depends on it." },
+    { x: 30, y: 82, name: "The Rotary Rig", view: "both", band: "surface",
+      text: "Older drills worked like a hammer, pounding a heavy bit into the ground over and over. But Spindletop's soft, sandy ground swallowed that method — the holes kept caving in. So this crew used something new: a rotary rig, a drill with a spinning bit that turns like a giant screw. The spinning bit chewed through ground that had defeated every driller before. New technology, not just hard work, is what finally cracked this hill." },
+    { x: 42, y: 88, name: "Drilling Mud", view: "both", band: "surface",
+      text: "The crew pumped thick, heavy mud down into the drill hole. The mud's weight pushed back against pressure deep underground and kept the hole from caving in. It was a clever fix worked out right here at Spindletop. More than a hundred years later, drillers all over the world still use drilling mud. One muddy Texas idea never went out of style." },
+    { x: 56, y: 62, name: "The Salt Dome", view: "both", band: "underground",
+      text: "Look below the grass. Deep underground sits a huge buried plug of salt, called a salt dome. Over a very long time, the rising salt bent the rock layers around it, and oil got trapped along the dome's sides (called its flanks). Patillo Higgins studied clues on this hill — gas seeps, springs, the shape of the land — and reasoned that oil was hiding down there. Almost no one believed him, but the rocks did." },
+    { x: 30, y: 30, name: "The Gusher", view: "after", band: "surface",
+      text: "On January 10, 1901, mud began to spurt from the well — then the ground roared. Oil blasted more than 100 feet into the air, higher than the derrick itself. It flowed at about 100,000 barrels a day, more than any well on Earth had ever produced. People saw the black fountain and heard its roar from miles away. It took the crew nine days to cap the well (bring it under control)." },
+    { x: 48, y: 62, name: "Patillo Higgins", view: "before", band: "surface",
+      text: "Patillo Higgins never went to college. He taught himself geology (the science of Earth's rocks and layers) from books and from studying the land. He became sure this hill hid oil, but for about ten years, most experts said he was wrong. Higgins kept studying, kept asking questions, and kept looking for someone to drill. In the end, his careful reasoning — not luck — turned out to be right." },
+    { x: 58, y: 59, name: "Anthony Lucas", view: "before", band: "surface",
+      text: "Anthony Lucas was a mining engineer (an expert at digging deep into the earth) who had studied salt domes before. When he heard Higgins's idea, he thought it just might work. Lucas took charge of the drilling, and his crew battled the tricky ground with the rotary rig and drilling mud. On January 10, 1901, their well struck oil. The mighty gusher still carries his name: the Lucas Gusher." },
+    { x: 75, y: 35, name: "The Boomtown", view: "after", band: "surface",
+      text: "One year later, the quiet hill is quiet no more. Beaumont swelled from a small town into a boomtown (a town that grows almost overnight), packed with new people and new businesses. Land that once sold cheap now sold for as much as 100 times more, and new oil companies born here grew into giants — the seeds of Texaco and Gulf. But there was a catch: so much oil flooded the market that the price crashed to just pennies a barrel. Spindletop was a boom and a bust in the very same hill — and Texas would see that pattern again." }
+  ]
+};
+
+/* ============================================================
+   STATE (memory only — no storage)
+   ============================================================ */
+const visited = new Set();
+let currentView = "before";
+let selected = -1;
+
+const TOTAL = APP.hotspots.length;
+
+/* ============================================================
+   ELEMENTS
+   ============================================================ */
+const surfaceEl   = document.getElementById("stage-surface");
+const undergroundEl = document.getElementById("stage-underground");
+const imgBeforeEl = document.getElementById("stage-img-before");
+const imgAfterEl  = document.getElementById("stage-img-after");
+const captionEl   = document.getElementById("stage-caption");
+const panelEl     = document.getElementById("panel");
+const progressFillEl = document.getElementById("progress-fill");
+const progressCountEl = document.getElementById("progress-count");
+const progressEl  = document.getElementById("counter-progress");
+const btnBefore   = document.getElementById("btn-before");
+const btnAfter    = document.getElementById("btn-after");
+const toggleCaptionEl = document.getElementById("toggle-caption");
+const flowArrowsEl = document.getElementById("flow-arrows");
+
+/* ============================================================
+   BUILD
+   ============================================================ */
+document.getElementById("lede").textContent = APP.lede;
+document.getElementById("toggle-before-label").textContent = APP.toggleBeforeLabel;
+document.getElementById("toggle-after-label").textContent = APP.toggleAfterLabel;
+document.getElementById("progress-total").textContent = TOTAL;
+imgBeforeEl.alt = APP.heroAltBefore;
+imgAfterEl.alt = APP.heroAltAfter;
+
+function buildHotspots(){
+  APP.hotspots.forEach((h, i) => {
+    const dot = document.createElement("button");
+    dot.className = "hotspot";
+    dot.type = "button";
+    dot.style.left = h.x + "%";
+    dot.style.top  = h.y + "%";
+    dot.textContent = (i + 1);
+    dot.setAttribute("aria-pressed", "false");
+    dot.setAttribute("aria-label", `Place ${i + 1}: ${h.name}`);
+    dot.dataset.index = i;
+    dot.addEventListener("click", () => selectHotspot(i));
+    if (h.band === "underground") {
+      dot.style.position = "absolute";
+      dot.style.left = h.x + "%";
+      dot.style.top = h.y + "%";
+      undergroundEl.appendChild(dot);
+    } else {
+      surfaceEl.insertBefore(dot, captionEl);
+    }
+  });
+}
+
+function hotspotVisibleInView(h, view){
+  return h.view === "both" || h.view === view;
+}
+
+function refreshVisibility(){
+  const dots = document.querySelectorAll(".hotspot");
+  dots.forEach(d => {
+    const h = APP.hotspots[Number(d.dataset.index)];
+    const visible = hotspotVisibleInView(h, currentView);
+    d.classList.toggle("hidden-view", !visible);
+  });
+}
+
+function setView(view){
+  currentView = view;
+  document.body.classList.toggle("after-view", view === "after");
+  btnBefore.setAttribute("aria-pressed", view === "before" ? "true" : "false");
+  btnAfter.setAttribute("aria-pressed", view === "after" ? "true" : "false");
+  imgBeforeEl.hidden = view !== "before";
+  imgAfterEl.hidden = view !== "after";
+  toggleCaptionEl.textContent = view === "before" ? APP.toggleCaptionBefore : APP.toggleCaptionAfter;
+  flowArrowsEl.setAttribute("opacity", view === "after" ? "1" : "0");
+  refreshVisibility();
+  // If the currently-open card just became hidden in this view, fall back to the intro panel.
+  if (selected >= 0 && !hotspotVisibleInView(APP.hotspots[selected], view)) {
+    selected = -1;
+    renderIntroPanel();
+    captionEl.innerHTML = "<span>Tap a number to explore.</span>";
+    document.querySelectorAll(".hotspot").forEach(d => d.setAttribute("aria-pressed", "false"));
+  }
+}
+
+function selectHotspot(i){
+  selected = i;
+  visited.add(i);
+  const h = APP.hotspots[i];
+
+  const dots = document.querySelectorAll(".hotspot");
+  dots.forEach((d) => {
+    const idx = Number(d.dataset.index);
+    d.setAttribute("aria-pressed", idx === i ? "true" : "false");
+    if (visited.has(idx)) d.classList.add("visited");
+  });
+
+  captionEl.innerHTML = `<strong>${i + 1}. ${esc(h.name)}</strong>`;
+
+  renderPanel(h, i);
+  updateProgress();
+}
+
+function renderPanel(h, i){
+  let tagHtml = "";
+  if (h.band === "underground") {
+    tagHtml = `<span class="tag underground"><span aria-hidden="true">&#9873;&#65039;</span> Always there — underground</span>`;
+  } else if (h.view === "both") {
+    tagHtml = `<span class="tag before"><span aria-hidden="true">&#127807;</span> Before</span><span class="tag after"><span aria-hidden="true">&#128293;</span> After</span>`;
+  } else if (h.view === "before") {
+    tagHtml = `<span class="tag before"><span aria-hidden="true">&#127807;</span> Before the gusher</span>`;
+  } else {
+    tagHtml = `<span class="tag after"><span aria-hidden="true">&#128293;</span> One year later</span>`;
+  }
+  panelEl.innerHTML =
+    `<span class="kicker"><span class="badge-num">${i + 1}</span> ${esc(h.name)}</span>` +
+    `<h2>${esc(h.name)}</h2>` +
+    `<p class="body">${esc(h.text)}</p>` +
+    `<div class="view-tags" aria-label="When you can find this spot">${tagHtml}</div>`;
+}
+
+function updateProgress(){
+  progressCountEl.textContent = visited.size;
+  progressFillEl.style.width = (visited.size / TOTAL * 100) + "%";
+  if (visited.size === TOTAL){
+    progressEl.textContent = APP.completionLine;
+    progressEl.classList.add("done");
+  } else {
+    const left = TOTAL - visited.size;
+    progressEl.textContent = `${visited.size} of ${TOTAL} found — ${left} to go. Try the Before/After switch if you're stuck.`;
+    progressEl.classList.remove("done");
+  }
+}
+
+function renderIntroPanel(){
+  panelEl.innerHTML =
+    `<span class="kicker">${esc(APP.introPanel.kicker)}</span>` +
+    `<h2>${esc(APP.introPanel.h2)}</h2>` +
+    `<p class="body">${esc(APP.introPanel.body)}</p>`;
+}
+
+/* ---- helpers ---- */
+function esc(s){
+  return String(s).replace(/[&<>"']/g, c => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" }[c]));
+}
+
+/* ---- toggle wiring ---- */
+btnBefore.addEventListener("click", () => setView("before"));
+btnAfter.addEventListener("click", () => setView("after"));
+
+/* ---- init ---- */
+buildHotspots();
+setView("before");
+renderIntroPanel();
+updateProgress();
+</script>
+</body>
+</html>
