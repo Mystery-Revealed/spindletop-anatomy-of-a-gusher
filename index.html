@@ -355,13 +355,15 @@
 
 <script>
 /* ============================================================
-   DATA — schema: {hotspots:[{x, y, name, text, view:'before'|'after'|'both', band:'surface'|'underground'}]}
+   DATA — schema: {hotspots:[{x, y, ax?, ay?, name, text, view:'before'|'after'|'both', band:'surface'|'underground'}]}
    x,y are percentages (0-100) of the containing band (surface photo box,
    or the underground SVG box). band picks which container the dot lives in.
    view: 'before' = only shown in the quiet-hill state, 'after' = only shown
    one year later, 'both' = shown (and clickable) in either state.
-   NOTE: x/y on surface hotspots are placeholders to be aligned to the final
-   Higgsfield art in the polish pass.
+   ax,ay (optional) are the dot's position in the AFTER art — the two hero
+   paintings frame the rig differently, so 'both'-view spots move when the
+   scene swaps. Coordinates are plotted against the final Higgsfield art
+   (both images 1200x670, ~1:1 with the 16:9 display box).
    ============================================================ */
 const APP = {
   heroAltBefore: "A quiet grassy hill near Beaumont, Texas, on the morning of January 10, 1901. A single wooden derrick stands over a drilling rig, with mud pumping equipment at its base and a small crew at work. The sky is calm and the hill is still.",
@@ -378,21 +380,21 @@ const APP = {
   },
   completionLine: "You explored the whole hill — the boom, the bust, and the ideas that started the Age of Oil!",
   hotspots: [
-    { x: 30, y: 62, name: "The Derrick", view: "both", band: "surface",
+    { x: 17.5, y: 30, ax: 22, ay: 48, name: "The Derrick", view: "both", band: "surface",
       text: "See that tall wooden tower? It is called a derrick (say it: DAIR-ick), and it holds the drilling gear high above the well. Workers built it board by board, right here on the hill. Without the derrick, there would be nothing to raise and lower the long drill pipe. It looks simple, but everything below depends on it." },
-    { x: 30, y: 82, name: "The Rotary Rig", view: "both", band: "surface",
+    { x: 40, y: 70, ax: 36, ay: 74, name: "The Rotary Rig", view: "both", band: "surface",
       text: "Older drills worked like a hammer, pounding a heavy bit into the ground over and over. But Spindletop's soft, sandy ground swallowed that method — the holes kept caving in. So this crew used something new: a rotary rig, a drill with a spinning bit that turns like a giant screw. The spinning bit chewed through ground that had defeated every driller before. New technology, not just hard work, is what finally cracked this hill." },
-    { x: 42, y: 88, name: "Drilling Mud", view: "both", band: "surface",
+    { x: 34, y: 90, ax: 24, ay: 84, name: "Drilling Mud", view: "both", band: "surface",
       text: "The crew pumped thick, heavy mud down into the drill hole. The mud's weight pushed back against pressure deep underground and kept the hole from caving in. It was a clever fix worked out right here at Spindletop. More than a hundred years later, drillers all over the world still use drilling mud. One muddy Texas idea never went out of style." },
     { x: 56, y: 62, name: "The Salt Dome", view: "both", band: "underground",
       text: "Look below the grass. Deep underground sits a huge buried plug of salt, called a salt dome. Over a very long time, the rising salt bent the rock layers around it, and oil got trapped along the dome's sides (called its flanks). Patillo Higgins studied clues on this hill — gas seeps, springs, the shape of the land — and reasoned that oil was hiding down there. Almost no one believed him, but the rocks did." },
-    { x: 30, y: 30, name: "The Gusher", view: "after", band: "surface",
+    { x: 20, y: 14, name: "The Gusher", view: "after", band: "surface",
       text: "On January 10, 1901, mud began to spurt from the well — then the ground roared. Oil blasted more than 100 feet into the air, higher than the derrick itself. It flowed at about 100,000 barrels a day, more than any well on Earth had ever produced. People saw the black fountain and heard its roar from miles away. It took the crew nine days to cap the well (bring it under control)." },
-    { x: 48, y: 62, name: "Patillo Higgins", view: "before", band: "surface",
+    { x: 21.5, y: 62, name: "Patillo Higgins", view: "before", band: "surface",
       text: "Patillo Higgins never went to college. He taught himself geology (the science of Earth's rocks and layers) from books and from studying the land. He became sure this hill hid oil, but for about ten years, most experts said he was wrong. Higgins kept studying, kept asking questions, and kept looking for someone to drill. In the end, his careful reasoning — not luck — turned out to be right." },
-    { x: 58, y: 59, name: "Anthony Lucas", view: "before", band: "surface",
+    { x: 47.5, y: 58, name: "Anthony Lucas", view: "before", band: "surface",
       text: "Anthony Lucas was a mining engineer (an expert at digging deep into the earth) who had studied salt domes before. When he heard Higgins's idea, he thought it just might work. Lucas took charge of the drilling, and his crew battled the tricky ground with the rotary rig and drilling mud. On January 10, 1901, their well struck oil. The mighty gusher still carries his name: the Lucas Gusher." },
-    { x: 75, y: 35, name: "The Boomtown", view: "after", band: "surface",
+    { x: 80, y: 66, name: "The Boomtown", view: "after", band: "surface",
       text: "One year later, the quiet hill is quiet no more. Beaumont swelled from a small town into a boomtown (a town that grows almost overnight), packed with new people and new businesses. Land that once sold cheap now sold for as much as 100 times more, and new oil companies born here grew into giants — the seeds of Texaco and Gulf. But there was a catch: so much oil flooded the market that the price crashed to just pennies a barrel. Spindletop was a boom and a bust in the very same hill — and Texas would see that pattern again." }
   ]
 };
@@ -466,6 +468,10 @@ function refreshVisibility(){
     const h = APP.hotspots[Number(d.dataset.index)];
     const visible = hotspotVisibleInView(h, currentView);
     d.classList.toggle("hidden-view", !visible);
+    // 'both'-view spots sit at different places in the two paintings
+    const useAfter = currentView === "after" && h.ax != null;
+    d.style.left = (useAfter ? h.ax : h.x) + "%";
+    d.style.top  = (useAfter ? h.ay : h.y) + "%";
   });
 }
 
